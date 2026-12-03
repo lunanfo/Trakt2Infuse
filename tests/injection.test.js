@@ -15,14 +15,15 @@ const { spawnSync } = require('child_process');
 if (!process.env.TARGET) {
   let failed = false;
   for (const target of ['extension', 'userscript']) {
-    for (const mode of ['app', 'tvtime', 'og']) {
+    for (const mode of ['app', 'tvtime', 'og', 'og-detail']) {
       const result = spawnSync(process.execPath, [__filename], {
         stdio: 'inherit',
         env: {
           ...process.env,
           TARGET: target,
           ...(mode === 'tvtime' ? { TVTIME: '1' } : {}),
-          ...(mode === 'og' ? { OG: '1' } : {})
+          ...(mode === 'og' ? { OG: '1' } : {}),
+          ...(mode === 'og-detail' ? { OG: '1', OG_DETAIL: '1' } : {})
         }
       });
       if (result.status !== 0) failed = true;
@@ -51,11 +52,13 @@ const CONTENT_JS = fs.readFileSync(SOURCE, 'utf8');
 const HOST = process.env.OG
   ? 'https://og.trakt.tv'
   : (process.env.TVTIME ? 'https://tvtime.trakt.tv' : 'https://app.trakt.tv');
-const PAGE_URL = process.env.OG
-  ? `${HOST}/dashboard`
-  : (process.env.TVTIME
-    ? `${HOST}/shows/silo`
-    : `${HOST}/shows/silo?season=3&view=episode&episode=2`);
+const PAGE_URL = process.env.OG_DETAIL
+  ? `${HOST}/movies/whalefall-2026`
+  : (process.env.OG
+    ? `${HOST}/dashboard`
+    : (process.env.TVTIME
+      ? `${HOST}/shows/silo`
+      : `${HOST}/shows/silo?season=3&view=episode&episode=2`));
 
 function card({ href, footer = true, title = 'x', subtitle = '', summary = false, seasonItem = false }) {
   const cover = `
@@ -288,7 +291,55 @@ const OG_FIXTURE = `
 </ul>
 `;
 
-const html = `<!doctype html><html><head></head><body>${process.env.OG ? OG_FIXTURE : ''}
+const OG_DETAIL_FIXTURE = `
+<main>
+  <section class="fanart-header with-stats">
+    <div class="summary">
+      <div class="summary-title">
+        <h1>Whalefall <span class="year">2026</span></h1>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stats-inner">
+        <div class="ratings-strip">
+          <ul>
+            <li><a class="stat" href="/movies/whalefall-2026/stats"><span class="glyph heart">♥</span> <span class="number">69%</span></a></li>
+            <li id="og-rate-item"><button type="button" class="rating-trigger summary" aria-label="Rate Whalefall"><span class="glass-action glass"><span class="icon">♡</span> Rate</span></button></li>
+            <li><a class="stat" href="/movies/whalefall-2026/stats"><span class="glyph">★</span> <span class="number">96</span></a></li>
+            <li class="divider" aria-hidden="true"></li>
+            <li class="all-stats"><a href="/movies/whalefall-2026/stats" class="glass-action glass">All Stats</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="summary-frame">
+    <div class="container">
+      <div class="columns">
+        <aside class="sidebar">
+          <div class="summary-poster"><img src="poster.jpg" alt="" /></div>
+          <ul class="external-links">
+            <li><a id="og-tmdb-link" class="glass-action glass card square ghost" href="https://www.themoviedb.org/movie/1255833">TMDB</a></li>
+            <li><a id="og-imdb-link" class="glass-action glass card square ghost" href="https://www.imdb.com/title/tt2879552">IMDb</a></li>
+          </ul>
+        </aside>
+        <div class="info" id="overview">
+          <div class="top">
+            <div class="details"><p>Synopsis</p></div>
+            <div class="actions">
+              <div class="action-buttons">
+                <div class="summary-action selected"><button type="button">Check In</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+`;
+
+const html = `<!doctype html><html><head></head><body>${process.env.OG_DETAIL ? OG_DETAIL_FIXTURE : (process.env.OG ? OG_FIXTURE : '')}
 <main>
   <div class="trakt-summary-container">
     <div class="trakt-summary-content">
@@ -509,6 +560,68 @@ function assert(cond, message) {
 
   const doc = window.document;
   const href = (el) => el && el.getAttribute('href');
+
+  if (process.env.OG_DETAIL) {
+    // Movie detail page (/movies/whalefall-2026): uncached, resolved from DOM TMDB link
+    const titleWrap = doc.querySelector('.fanart-header .summary');
+    const heading = doc.querySelector('.fanart-header .summary-title > h1');
+    const detailBtn = heading && heading.querySelector('.infuse-glass-btn');
+
+    assert(!!detailBtn, 'og-detail: movie page injects hero button into title heading');
+    assert(detailBtn && detailBtn === heading.lastElementChild,
+      'og-detail: hero button sits at the end of the title heading');
+    assert(detailBtn && href(detailBtn) === 'infuse://movie/1255833',
+      `og-detail: movie deep link from DOM external link (${detailBtn && href(detailBtn)})`);
+    assert(!doc.querySelector('.ratings-strip .infuse-icon-injected'),
+      'og-detail: ratings strip is never modified');
+    assert(!doc.querySelector('.infuse-poster-floating-btn'),
+      'og-detail: poster artwork stays untouched');
+    assert(!doc.querySelector('.top .actions .infuse-icon-injected'),
+      'og-detail: right-side summary-action stack is not duplicated');
+
+    // SPA navigation to show /seasons/all (different TMDB link in DOM)
+    doc.getElementById('og-tmdb-link').setAttribute('href', 'https://www.themoviedb.org/tv/107113');
+    doc.getElementById('og-imdb-link').setAttribute('href', 'https://www.imdb.com/title/tt11691774');
+    window.history.replaceState({}, '', '/shows/only-murders-in-the-building/seasons/all');
+    doc.body.appendChild(doc.createElement('div'));
+    await wait(300);
+
+    const allBtn = heading.querySelector('.infuse-glass-btn');
+    assert(allBtn && href(allBtn) === 'infuse://series/107113',
+      `og-detail: show /seasons/all deep link updates across SPA nav (${allBtn && href(allBtn)})`);
+    assert(heading.querySelectorAll('.infuse-glass-btn').length === 1,
+      'og-detail: keeps exactly one button in title heading after navigation');
+
+    // SPA navigation to Season 1
+    doc.getElementById('og-tmdb-link').setAttribute('href', 'https://www.themoviedb.org/tv/107113/season/1');
+    window.history.replaceState({}, '', '/shows/only-murders-in-the-building/seasons/1');
+    doc.body.appendChild(doc.createElement('div'));
+    await wait(300);
+
+    const seasonBtn = heading.querySelector('.infuse-glass-btn');
+    assert(seasonBtn && href(seasonBtn) === 'infuse://series/107113-1',
+      `og-detail: season 1 deep link (${seasonBtn && href(seasonBtn)})`);
+
+    // SPA navigation to Episode 1x01 (uses .episode-title instead of .summary-title)
+    titleWrap.innerHTML = '<div class="episode-title"><h1><strong>1x01</strong> True Crime <span class="year">2021</span></h1></div>';
+    doc.getElementById('og-tmdb-link').setAttribute('href', 'https://www.themoviedb.org/tv/107113/season/1/episode/1');
+    window.history.replaceState({}, '', '/shows/only-murders-in-the-building/seasons/1/episodes/1');
+    await wait(300);
+
+    const epHeading = doc.querySelector('.fanart-header .episode-title > h1');
+    const epBtn = epHeading && epHeading.querySelector('.infuse-glass-btn');
+    assert(epBtn && href(epBtn) === 'infuse://series/107113-1-1',
+      `og-detail: episode 1x01 deep link in .episode-title (${epBtn && href(epBtn)})`);
+    assert(epHeading && epHeading.querySelectorAll('.infuse-glass-btn').length === 1,
+      'og-detail: keeps exactly one button on episode detail');
+    assert(!doc.querySelector('.ratings-strip .infuse-icon-injected'),
+      'og-detail: ratings strip stays untouched on episode detail');
+
+    await wait(100);
+    window.close();
+    console.log(`[${TARGET}:og-detail] ` + (process.exitCode === 1 ? 'RESULT: FAILURES' : 'RESULT: ALL PASS'));
+    process.exit(process.exitCode === 1 ? 1 : 0);
+  }
 
   if (process.env.OG) {
     // og.trakt.tv: the button lives in the card's own action strip and the

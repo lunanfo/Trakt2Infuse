@@ -49,13 +49,13 @@
 
 **TV Time 网页版 ([tvtime.trakt.tv](https://tvtime.trakt.tv)) 已完整覆盖**：详情页 `.summary-actions-row` 操作栏按钮（紧贴原生 ✓ 按钮）与 `.poster-card` 海报卡片浮动徽标，同样跟随暗亮主题自适应。
 
-### 🖼 经典主题 og.trakt.tv（Trakt OG Redux）
+### 🖼 经典主题 ([og.trakt.tv](https://og.trakt.tv))
 
-在 `og.trakt.tv` 上，点击海报卡片操作条、详情页或推荐位操作区中的 Infuse 图标，即可打开对应剧集或电影。播出表和日历周列表同样支持，且图标不会遮挡海报。
+覆盖详情页标题栏、海报卡片、推荐位、播出表及日历周列表，自动适配暗色与亮色主题：
 
-![og.trakt.tv 注入效果（暗色 / 亮色）](docs/og-injection-preview.png)
+![og.trakt.tv 暗色模式预览](docs/og-preview-dark.jpg)
 
-图标会跟随站点的暗色与亮色主题自动适配。
+![og.trakt.tv 亮色模式预览](docs/og-preview-light.jpg)
 
 ---
 
@@ -72,7 +72,7 @@
 - **单集抽屉 (Episode Drawer)**：抽屉开启后，动态在抽屉主控制栏内注入单集播放按钮，不再错误地侵入顶部关闭区域。
 - **卡片海报徽标 (Poster Floating Badge)**：在剧集季卡片、单集剧照、日历排期、推荐榜单等左上角显示 26×26 的精致圆形浮动徽标。
 - **非卡片海报同样覆盖**：除 `.trakt-card` 卡片外，还会扫描所有指向 `/shows/`、`/movies/` 且带海报图片的链接，因此 Release 页「按周(week)」视图这类由 `.trakt-calendar-poster-tile` 渲染的窄海报同样会显示徽标（搜索浮层与 Toast 缩略图会自动跳过）。
-- **og.trakt.tv 支持**：在卡片、详情页、推荐位、播出表和日历周列表中提供 Infuse 快捷入口，点击即可打开对应内容；
+- **og.trakt.tv 支持**：在详情页标题栏、海报卡片、推荐位、播出表和日历周列表中提供 Infuse 快捷入口，点击即可打开对应内容；
 - **防重复与重绘防御**：针对 Svelte 单页应用的组件频繁卸载与重绘机制进行了响应式防御，DOM 更新后自动补齐，且绝不多重注入。
 
 ### 3. 🎨 完美主题自适应与精纯图标 (Adaptive Theming & Pure Mark)

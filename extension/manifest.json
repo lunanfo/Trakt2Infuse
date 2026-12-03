@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Trakt to Infuse",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Seamlessly open Trakt movies, shows, seasons, and episodes in Infuse.",
   "permissions": [
     "contextMenus",

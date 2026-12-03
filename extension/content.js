@@ -226,7 +226,7 @@
       return /^\/(shows|movies)\/[^/]+/.test(window.location.pathname);
     }
     const p = window.location.pathname;
-    return /^\/(shows|movies)\/[^/]+(?:\/seasons\/\d+(?:\/episodes\/\d+)?)?\/?$/.test(p);
+    return /^\/(shows|movies)\/[^/]+(?:\/seasons\/(?:all|\d+(?:\/episodes\/\d+)?))?\/?$/.test(p);
   }
 
   /**
@@ -1000,11 +1000,12 @@
   /**
    * Extract external IDs from DOM links on media detail page
    */
-  let domIdsCache = { at: 0, tmdbId: null, imdbId: null };
+  let domIdsCache = { at: 0, path: '', tmdbId: null, imdbId: null };
 
   function extractDomExternalIds() {
     const now = Date.now();
-    if (now - domIdsCache.at < 1500 && (domIdsCache.tmdbId || domIdsCache.imdbId)) {
+    const path = window.location.pathname;
+    if (domIdsCache.path === path && now - domIdsCache.at < 1500 && (domIdsCache.tmdbId || domIdsCache.imdbId)) {
       return domIdsCache;
     }
 
@@ -1014,7 +1015,7 @@
     const tmdbLinks = document.querySelectorAll('a[href*="themoviedb.org/movie/"], a[href*="themoviedb.org/tv/"]');
     for (const link of tmdbLinks) {
       // Never trust a link that belongs to a recommendation card.
-      if (link.closest('.trakt-card, .mini_card, .grid-item, [data-card]')) continue;
+      if (link.closest('.trakt-card, .mini_card, .grid-item, [data-card], .poster-card, .fanart-card, .on-deck-card')) continue;
       const m = (link.getAttribute('href') || '').match(/themoviedb\.org\/(?:movie|tv)\/(\d+)/);
       if (m) {
         tmdbId = m[1];
@@ -1024,7 +1025,7 @@
 
     const imdbLinks = document.querySelectorAll('a[href*="imdb.com/title/"]');
     for (const link of imdbLinks) {
-      if (link.closest('.trakt-card, .mini_card, .grid-item, [data-card]')) continue;
+      if (link.closest('.trakt-card, .mini_card, .grid-item, [data-card], .poster-card, .fanart-card, .on-deck-card')) continue;
       const m = (link.getAttribute('href') || '').match(/imdb\.com\/title\/(tt\d+)/);
       if (m) {
         imdbId = m[1];
@@ -1032,7 +1033,7 @@
       }
     }
 
-    domIdsCache = { at: now, tmdbId, imdbId };
+    domIdsCache = { at: now, path, tmdbId, imdbId };
     return domIdsCache;
   }
 
@@ -1112,7 +1113,7 @@
     if (ref.kind === 'movie') {
       const ids = resolveMovieIds(ref.slug, ctx);
       if (!ids.tmdb && !ids.imdb) {
-        fetchMediaIdFallback('movie', ref.slug);
+        fetchMediaIdFallback('movie', ref.slug, true);
         return null;
       }
       return {
@@ -1126,7 +1127,7 @@
 
     const ids = resolveShowIds(ref.slug, ctx, ref.season, ref.episode);
     if (!ids.tmdb && !ids.imdb) {
-      fetchMediaIdFallback('show', ref.slug);
+      fetchMediaIdFallback('show', ref.slug, true);
       return null;
     }
 
@@ -1649,8 +1650,39 @@
     });
   }
 
+  /**
+   * Detail page hero title: movie, show, all-episodes, season, and episode
+   * pages all render `.fanart-header .summary-title > h1` or `.episode-title > h1`.
+   * Place a single square `.infuse-glass-btn` right after the title / badges
+   * without touching `.ratings-strip`.
+   */
+  function injectOgDetailHeader(ctx) {
+    if (!isDetailPage()) return;
+
+    const heading = document.querySelector(
+      '.fanart-header .summary-title > h1, .fanart-header .episode-title > h1'
+    );
+    if (!heading) return;
+
+    const info = resolveHeroInfo(ctx);
+    if (!info) return;
+
+    const deepLink = buildInfuseLink(info);
+    if (!deepLink) return;
+
+    const tooltip = buildTooltip(info);
+    const existing = heading.querySelector('.infuse-glass-btn');
+    if (existing) {
+      updateInfuseButton(existing, deepLink, tooltip);
+      return;
+    }
+
+    heading.appendChild(createInfuseButton(deepLink, 'infuse-glass-btn', tooltip));
+  }
+
   function injectOgMediaCards(ctx) {
     if (!isOgHost()) return;
+    try { injectOgDetailHeader(ctx); } catch (e) {}
     try { injectOgQuickIcons(ctx); } catch (e) {}
     try { injectOgActionRows(ctx); } catch (e) {}
     try { injectOgInline(ctx); } catch (e) {}

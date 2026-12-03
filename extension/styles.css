@@ -340,6 +340,35 @@
     outline-offset: 1px !important;
 }
 
+/* Detail page hero title (`.fanart-header .summary-title > h1` and
+   `.episode-title > h1`): the title always sits over dark fanart in both light
+   and dark themes, so match the native `.glass-action.glass` tokens and align
+   beside the year / certification badge without touching `.ratings-strip`. */
+.fanart-header .summary-title > h1 .infuse-glass-btn,
+.fanart-header .episode-title > h1 .infuse-glass-btn {
+    position: relative !important;
+    top: -2px !important;
+    margin: 0 !important;
+    margin-inline-start: 10px !important;
+    vertical-align: middle !important;
+    text-shadow: none !important;
+    background: rgba(35, 35, 35, 0.82) !important;
+    background: var(--color-glass-action-glass, rgba(35, 35, 35, 0.82)) !important;
+    border-color: #3b3b3b !important;
+    border-color: var(--color-glass-action-glass-line, #3b3b3b) !important;
+    backdrop-filter: var(--blur-header-glass, blur(18px) saturate(1.4)) !important;
+}
+
+.fanart-header .summary-title > h1 .infuse-glass-btn:hover,
+.fanart-header .summary-title > h1 .infuse-glass-btn:focus-visible,
+.fanart-header .episode-title > h1 .infuse-glass-btn:hover,
+.fanart-header .episode-title > h1 .infuse-glass-btn:focus-visible {
+    background: rgba(46, 46, 46, 0.9) !important;
+    background: var(--color-glass-action-glass-hover, rgba(46, 46, 46, 0.9)) !important;
+    border-color: #5c5c5c !important;
+    border-color: var(--color-glass-action-glass-hover-line, #5c5c5c) !important;
+}
+
 /* Rows without an action strip: schedule cards ("Watch Now") and the calendar
    week list (appended to the tag row). */
 .infuse-mini-btn {
